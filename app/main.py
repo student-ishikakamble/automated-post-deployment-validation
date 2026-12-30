@@ -1,4 +1,3 @@
-
 import logging
 import os
 from datetime import datetime, timezone
@@ -6,6 +5,7 @@ from datetime import datetime, timezone
 import psycopg2
 import redis
 from fastapi import FastAPI, HTTPException
+from prometheus_fastapi_instrumentator import Instrumentator
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,6 +18,9 @@ app = FastAPI(
     title="Post Deployment Validation API",
     version="5.0.0"
 )
+
+# Enable Prometheus metrics
+Instrumentator().instrument(app).expose(app)
 
 DATABASE_CONFIG = {
     "host": os.getenv("DATABASE_HOST", "localhost"),
@@ -53,13 +56,11 @@ def health():
 @app.get("/ready")
 def readiness():
     try:
-        # Check PostgreSQL connectivity
         with psycopg2.connect(**DATABASE_CONFIG) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
                 cursor.fetchone()
 
-        # Check Redis connectivity
         redis_client = redis.Redis(
             host=REDIS_HOST,
             port=REDIS_PORT,

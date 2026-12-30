@@ -59,6 +59,54 @@ services:
       app:
         condition: service_healthy
     restart: unless-stopped
-
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: post-deployment-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:latest
+    container_name: post-deployment-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+  loki:
+    image: grafana/loki:latest
+    container_name: post-deployment-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    restart: unless-stopped
+  alloy:
+    image: grafana/alloy:latest
+    container_name: post-deployment-alloy
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    restart: unless-stopped
+    depends_on:
+      - loki
 volumes:
   postgres_data:
+  grafana_data:
+  loki_data:
